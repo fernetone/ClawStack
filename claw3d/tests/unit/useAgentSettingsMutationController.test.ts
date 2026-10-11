@@ -1,5 +1,3 @@
-[Reading 937 lines from start (total: 937 lines, 0 remaining)]
-
 import { createElement, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
@@ -937,5 +935,3 @@ describe("useAgentSettingsMutationController", () => {
     );
   });
 });
-
-[executed on device: Monitor (998646e1-349f-408c-b8c9-072be2fea6d0)]
