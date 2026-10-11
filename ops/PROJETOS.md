@@ -1,4 +1,4 @@
 # PROJETOS
 
-## Em validação
-[VALIDAÇÃO] ClawStack — OpenClaw + Claw3D + Mission Control | DevOps/Claw | 09/10/2026 | 🔴 Alta | Gateway, Claw3D e Mission Control operacionais; 9 agentes reais mapeados | Validar fallback Ollama ponta a ponta, retestar OpenAI e habilitar integrações externas | 05/10/2026
+## Em estabilização final
+[ESTABILIZAÇÃO] ClawStack — OpenClaw + Claw3D + Mission Control | DevOps/Claw | 11/10/2026 | 🔴 Alta | Core operacional; GPT-6 Astra, Telegram, GitHub, Claw3D e Mission Control validados; lint 0 erros; repositório privado fernetone/ClawStack criado | Corrigir 5 testes unitários conhecidos, executar homologação E2E final/cold restart e congelar release | 11/10/2026
