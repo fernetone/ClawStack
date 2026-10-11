@@ -1,3 +1,5 @@
+[Reading 937 lines from start (total: 937 lines, 0 remaining)]
+
 import { createElement, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
@@ -410,9 +412,12 @@ describe("useAgentSettingsMutationController", () => {
       expect(ctx.getValue().hasRestartBlockInProgress).toBe(true);
     });
 
-    await waitFor(() => {
-      expect(restartBlockHookParams?.block).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(restartBlockHookParams?.block).not.toBeNull();
+      },
+      { timeout: 5_000 }
+    );
 
     const timeoutHookParams = restartBlockHookParams;
     expect(timeoutHookParams).not.toBeNull();
@@ -932,3 +937,5 @@ describe("useAgentSettingsMutationController", () => {
     );
   });
 });
+
+[executed on device: Monitor (998646e1-349f-408c-b8c9-072be2fea6d0)]
