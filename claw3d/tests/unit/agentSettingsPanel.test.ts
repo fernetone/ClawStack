@@ -1,5 +1,3 @@
-[Reading 1238 lines from start (total: 1238 lines, 0 remaining)]
-
 import { createElement, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -1238,5 +1236,3 @@ describe("AgentSettingsPanel", () => {
     expect(link).toHaveAttribute("href", "http://localhost:3000/control");
   });
 });
-
-[executed on device: Monitor (998646e1-349f-408c-b8c9-072be2fea6d0)]
