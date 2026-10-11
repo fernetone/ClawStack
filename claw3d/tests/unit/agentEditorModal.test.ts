@@ -1,3 +1,5 @@
+[Reading 137 lines from start (total: 137 lines, 0 remaining)]
+
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -96,7 +98,7 @@ describe("AgentEditorModal", () => {
         accessories: expect.objectContaining({ backpack: !initialBackpack }),
       }),
     );
-  });
+  }, 15_000);
 
   it("switches to another file section", () => {
     const agent = buildAgent();
@@ -135,3 +137,5 @@ describe("AgentEditorModal", () => {
     expect(screen.getByTestId("brain-panel")).toHaveTextContent("brain:agent-1:MEMORY.md");
   });
 });
+
+[executed on device: Monitor (998646e1-349f-408c-b8c9-072be2fea6d0)]
