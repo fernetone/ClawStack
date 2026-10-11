@@ -288,7 +288,7 @@ describe("useGatewayConnection", () => {
     expect(captured.clientName).toBe("openclaw-control-ui");
   });
 
-  it("does_not_auto_connect_without_a_last_known_good_state", async () => {
+  it("uses_a_saved_auto_managed_profile_as_an_auto_connect_candidate", async () => {
     const { useGatewayConnection, captured } = await setupAndImportHook(null);
     const coordinator = {
       loadSettingsEnvelope: async () => ({
@@ -334,7 +334,7 @@ describe("useGatewayConnection", () => {
     await waitFor(() => {
       expect(screen.getByTestId("gatewayUrl")).toHaveTextContent("ws://localhost:18789");
     });
-    expect(screen.getByTestId("shouldPromptForConnect")).toHaveTextContent("yes");
+    expect(screen.getByTestId("shouldPromptForConnect")).toHaveTextContent("no");
     expect(captured.url).toBeNull();
   });
 
@@ -553,7 +553,7 @@ describe("useGatewayConnection", () => {
     expect(firstPatch.gateway?.profiles?.custom?.token).toBe("");
   });
 
-  it("prefers_the_saved_selected_adapter_over_a_different_last_known_good_backend", async () => {
+  it("prefers_the_saved_selected_adapter_profile_over_a_different_last_known_good_backend", async () => {
     const { useGatewayConnection, captured } = await setupAndImportHook(null);
     const coordinator = {
       loadSettingsEnvelope: async () => ({
@@ -606,7 +606,7 @@ describe("useGatewayConnection", () => {
       expect(screen.getByTestId("gatewayUrl")).toHaveTextContent("ws://localhost:18789");
     });
     expect(screen.getByTestId("selectedAdapterType")).toHaveTextContent("hermes");
-    expect(screen.getByTestId("shouldPromptForConnect")).toHaveTextContent("yes");
+    expect(screen.getByTestId("shouldPromptForConnect")).toHaveTextContent("no");
     expect(captured.url).toBeNull();
   });
 

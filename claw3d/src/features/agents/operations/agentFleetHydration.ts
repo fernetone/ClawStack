@@ -230,7 +230,10 @@ export async function hydrateAgentFleetFromGateway(params: {
           }
           return {
             ...agent,
-            name: recoveredName,
+            name:
+              listedName && !isTemporarySkillAgentName(listedName)
+                ? agent.name
+                : recoveredName,
             identity: {
               ...(agent.identity ?? {}),
               name: recoveredName,

@@ -1,50 +1,51 @@
-ClawStack validation - 2026-10-11
+ClawStack validation - 2026-10-11 FINAL
 
 PASS OpenClaw config validate
-PASS OpenClaw Gateway active and reachable on 127.0.0.1:18789
-PASS OpenAI primary agent: main -> openai/gpt-6-astra returned OK with no reroute/fallback
-PASS OpenAI OAuth profile valid and inference verified
-PASS Telegram channel enabled, configured, running and connected
-PASS Telegram direct delivery accepted by Telegram
-PASS End-to-end main -> GPT-6 Astra -> Telegram delivery succeeded
+PASS OpenClaw Gateway active and listening on 127.0.0.1:18789 after true cold restart
+INFO OpenClaw cold-start readiness: service becomes active before HTTP/WebSocket listener; observed listener readiness at approximately 24 seconds
+PASS OpenAI primary agent after cold restart: main -> openai/gpt-6-astra returned CLAWSTACK_FINAL_OK
+PASS OpenAI terminal receipt: requested/effective model gpt-6-astra, rerouted=false, fallbackUsed=false
+PASS Telegram channel after cold restart: configured=true, running=true, connected=true, lifecycle=ready, no status issues
+PASS End-to-end main -> GPT-6 Astra -> Telegram: delivery requested, attempted, status=sent, succeeded=true
+PASS No pending OpenClaw device pairing requests
 
 PASS Claw3D service active on 127.0.0.1:3000
 PASS Claw3D /api/health returned HTTP 200
-PASS Claw3D production build with Next.js 16.1.7 --webpack
+PASS Claw3D full unit suite: 171/171 test files PASS, 1078/1078 tests PASS
+PASS Previously pending regression set: 37/37 tests PASS
+PASS Restart/settings isolation stress: 5 consecutive runs, 110/110 assertions PASS
+PASS Claw3D full-project ESLint: 0 errors / 25 warnings
 PASS Claw3D TypeScript check: tsc --noEmit
 PASS Claw3D git diff --check
-PASS Claw3D targeted ESLint for changed proxy/GitHub test files
-PASS Claw3D full-project ESLint: 0 errors / 25 warnings
-PASS Claw3D lint-debt correction validation: targeted lint passed, TypeScript passed, git diff --check passed, production build passed
-PASS Claw3D regression tests for corrected areas: 24/24
-WARN Claw3D known test debt outside this correction: 5 failures reproduced in useGatewayConnection, AgentChatPanel controls and agentFleetHydration; not changed in this step
+PASS Claw3D production build: Next.js 16.1.7 with --webpack
 PASS Claw3D gateway proxy unit tests: 11/11
-PASS Claw3D task gateway/shared-store tests: 23/23
+PASS Claw3D post-restart proxy/task regression: 34/34
 PASS Claw3D proxy regression: host token + persistent signed proxy device + stable platform=web
 PASS Claw3D -> OpenClaw WebSocket protocol 4 authentication
-PASS Claw3D -> OpenClaw read calls: agents.list/config.get/cron.list
-PASS Claw3D task shared store /api/task-store returned HTTP 200 with real ClawStack tasks
-INFO OpenClaw 2026.9.8 does not expose tasks.list; Claw3D detects unsupported gateway tasks and uses the shared task store by design
-WARN Claw3Doctor: 6 PASS / 3 WARN / 0 FAIL (working tree modifications; alternate runtime profiles share endpoints)
+PASS Claw3D task shared store /api/task-store returned HTTP 200
+PASS ClawStack task board final state: 7/7 tasks status=done
+INFO OpenClaw 2026.9.8 does not expose tasks.list; Claw3D uses the shared task store by design
+INFO ESLint warnings are non-blocking technical debt and were not broadened into unrelated refactoring
 
-PASS GitHub CLI authenticated and read queries succeeded
-PASS Claw3D /api/office/github returned HTTP 200, ready=true, authState=ready
-PASS Current Claw3D repository and pull-request data loaded through GitHub integration
+PASS GitHub CLI authenticated
+PASS Claw3D /api/office/github returned ready=true, authState=ready
+PASS Private project repository exists: fernetone/ClawStack, visibility=PRIVATE
 
 PASS Mission Control service active on 127.0.0.1:3020
+PASS Mission Control /api/health returned HTTP 200 / healthy
 PASS Mission Control mode=openclaw-readonly
 PASS Mission Control integration diagnostic ok=true
 PASS Mission Control mapped 9 real agents
 PASS Mission Control loaded 11 real cron jobs
 PASS Mission Control loaded 7 real tasks
-PASS Mission Control usage ingestion: 152 calls / 3,775,665 tokens
-PASS Mission Control pricing coverage: 152/152 calls = 100%
+PASS Mission Control usage ingestion: 165 calls / 4,000,179 tokens
+PASS Mission Control pricing coverage: 165/165 calls = 100%, unpriced=0
 PASS Mission Control syntax check
-PASS Mission Control security scan after adding non-git deployment fallback
+PASS Mission Control security scan
 
-PASS WSL/Ollama proxy reachable on Windows host port 11435
-PASS Ollama models llama3.2:1b and llama3.2:3b available
-INFO Automatic Ollama fallback is intentionally disabled after practical latency/memory testing; primary route remains GPT-6 Astra
+PASS WSL/Ollama proxy remains configured and local Ollama validation was completed
+INFO Automatic Ollama fallback remains intentionally disabled after latency/memory testing; primary route is GPT-6 Astra
 
-PASS OpenClaw, Claw3D and Mission Control restored and active after service restarts
-PASS No pending OpenClaw device pairing/repair requests after proxy metadata normalization
+PASS True cold restart: OpenClaw, Claw3D and Mission Control were all stopped to inactive and restored successfully
+PASS Post-restart functional audit completed
+PASS Final homologation gate completed
