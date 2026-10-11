@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+trap 'exit 0' TERM INT
+while true; do
+  sleep 3600
+done

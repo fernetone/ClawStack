@@ -1,0 +1,19 @@
+[Unit]
+Description=Clawmasters Mission Control
+After=network.target openclaw-gateway.service
+Wants=openclaw-gateway.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/clawstack/clawmasters-mission-control-main
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3020
+Environment=CLAWMASTERS_MODE=auto
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

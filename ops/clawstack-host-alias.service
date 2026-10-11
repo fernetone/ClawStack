@@ -1,0 +1,11 @@
+[Unit]
+Description=ClawStack Windows host alias
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/clawstack-host-alias.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

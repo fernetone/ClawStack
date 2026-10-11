@@ -1,0 +1,33 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dependencies / builds
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+dist/
+build/
+
+# Runtime state
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.pid
+*.sock
+*.tmp
+.DS_Store
+__pycache__/
+.pytest_cache/
+
+# Local OpenClaw state
+.openclaw/
+proxy-device.json
