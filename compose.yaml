@@ -1,0 +1,158 @@
+name: ${COMPOSE_PROJECT_NAME:-clawstack}
+
+services:
+  openclaw:
+    build:
+      context: ./docker/openclaw
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command:
+      - openclaw
+      - gateway
+      - run
+      - --port
+      - "18789"
+      - --bind
+      - lan
+    environment:
+      HOME: /root
+      NODE_OPTIONS: --max-old-space-size=2048
+      OPENCLAW_GATEWAY_PORT: "18789"
+    volumes:
+      - openclaw-state:/root/.openclaw
+    extra_hosts:
+      - "windows-host:127.0.0.1"
+    ports:
+      - "127.0.0.1:${OPENCLAW_HOST_PORT:-18789}:18789"
+      - "127.0.0.1:${CLAW3D_HOST_PORT:-3000}:13000"
+      - "127.0.0.1:${MISSION_HOST_PORT:-3020}:3020"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const net=require('net');const s=net.connect(18789,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2000)"
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  claw3d:
+    build:
+      context: ./claw3d
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_GATEWAY_URL: ${NEXT_PUBLIC_GATEWAY_URL:-ws://127.0.0.1:18789}
+    restart: unless-stopped
+    network_mode: "service:openclaw"
+    depends_on:
+      openclaw:
+        condition: service_healthy
+    env_file:
+      - ./claw3d/.env.local
+    environment:
+      NODE_ENV: production
+      HOME: /root
+      HOST: 127.0.0.1
+      PORT: "3000"
+      CLAW3D_GATEWAY_URL: ws://127.0.0.1:18789
+      NEXT_PUBLIC_GATEWAY_URL: ws://127.0.0.1:18789
+      GH_CONFIG_DIR: /root/.config/gh
+      GH_PROMPT_DISABLED: "1"
+      GH_PAGER: cat
+      GIT_PAGER: cat
+      GIT_TERMINAL_PROMPT: "0"
+      UPSTREAM_ALLOWLIST: localhost,127.0.0.1
+    volumes:
+      - openclaw-state:/root/.openclaw
+      - gh-config:/root/.config/gh
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  ollama-bridge:
+    image: node:24-slim
+    restart: unless-stopped
+    network_mode: "service:openclaw"
+    depends_on:
+      openclaw:
+        condition: service_started
+    command:
+      - node
+      - -e
+      - >-
+        const http=require('node:http');
+        const server=http.createServer((req,res)=>{const headers={...req.headers,host:'host.docker.internal:11434'};const upstream=http.request({hostname:'host.docker.internal',port:11434,path:req.url,method:req.method,headers},(up)=>{res.writeHead(up.statusCode||502,up.headers);up.pipe(res);});upstream.on('error',(err)=>{if(!res.headersSent)res.writeHead(502);res.end(String(err.message||err));});req.pipe(upstream);});
+        server.listen(11435,'0.0.0.0',()=>console.log('ollama-http-bridge listening on 11435'));
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:11435/api/tags').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  studio-bridge:
+    image: node:24-slim
+    restart: unless-stopped
+    network_mode: "service:openclaw"
+    depends_on:
+      claw3d:
+        condition: service_healthy
+    command:
+      - node
+      - -e
+      - >-
+        const net=require('node:net');
+        const close=(a,b)=>{a.destroy();b.destroy();};
+        const server=net.createServer((client)=>{const upstream=net.connect(3000,'127.0.0.1');client.pipe(upstream);upstream.pipe(client);client.on('error',()=>close(client,upstream));upstream.on('error',()=>close(client,upstream));});
+        server.listen(13000,'0.0.0.0',()=>console.log('studio-bridge listening on 13000'));
+
+  mission-control:
+    build:
+      context: ./mission-control
+      dockerfile: Dockerfile.clawstack
+    restart: unless-stopped
+    network_mode: "service:openclaw"
+    depends_on:
+      openclaw:
+        condition: service_healthy
+      claw3d:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3020"
+      CLAWMASTERS_MODE: auto
+      OPENCLAW_STATE_DIR: /root/.openclaw
+      OPENCLAW_CONFIG_PATH: /root/.openclaw/openclaw.json
+    volumes:
+      - openclaw-state:/root/.openclaw:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3020/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  openclaw-state:
+    name: ${OPENCLAW_VOLUME:-clawstack-openclaw-state}
+    external: true
+  gh-config:
+    name: ${GH_CONFIG_VOLUME:-clawstack-gh-config}
+    external: true
