@@ -1,33 +1,44 @@
-# Claw3D - 3D agent visualization for OpenClaw.
-# Multi-stage build: install prod deps -> build Next.js -> run with custom server.
+FROM node:24-slim AS base
+ENV NPM_CONFIG_FETCH_RETRIES=5
+ENV NPM_CONFIG_FETCH_RETRY_FACTOR=2
+ENV NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=10000
+ENV NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
+ENV NPM_CONFIG_FETCH_TIMEOUT=300000
 
-FROM node:20-slim AS deps
+FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts --omit=dev
+RUN --mount=type=cache,id=claw3d-npm,target=/root/.npm npm ci --ignore-scripts --omit=dev
 
-FROM node:20-slim AS builder
+FROM base AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,id=claw3d-npm,target=/root/.npm npm ci --ignore-scripts
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-# Build-time gateway URL (overridden at runtime by CLAW3D_GATEWAY_URL).
-ENV NEXT_PUBLIC_GATEWAY_URL=ws://127.0.0.1:18789
-RUN npm run build
+ARG NEXT_PUBLIC_GATEWAY_URL=ws://127.0.0.1:18789
+ENV NEXT_PUBLIC_GATEWAY_URL=$NEXT_PUBLIC_GATEWAY_URL
+RUN npm run build -- --webpack
 
-FROM node:20-slim AS runner
+FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Copy built app + custom server + production node_modules only.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git gh python3 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/server ./server
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/node_modules/typescript ./node_modules/typescript
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/next.config.ts ./next.config.ts
+
+RUN git init -q \
+    && git remote add origin https://github.com/fernetone/ClawStack.git
 
 EXPOSE 3000
 
