@@ -5,7 +5,9 @@ services:
     build:
       context: ./docker/openclaw
       dockerfile: Dockerfile
+    hostname: clawstack-openclaw
     restart: unless-stopped
+    stop_grace_period: 6m
     command:
       - openclaw
       - gateway
@@ -117,6 +119,16 @@ services:
         const close=(a,b)=>{a.destroy();b.destroy();};
         const server=net.createServer((client)=>{const upstream=net.connect(3000,'127.0.0.1');client.pipe(upstream);upstream.pipe(client);client.on('error',()=>close(client,upstream));upstream.on('error',()=>close(client,upstream));});
         server.listen(13000,'0.0.0.0',()=>console.log('studio-bridge listening on 13000'));
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:13000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   mission-control:
     build:
