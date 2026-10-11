@@ -7,41 +7,40 @@ ClawStack é o stack local integrado que reúne:
 - **Clawmasters Mission Control 0.1.0** em `127.0.0.1:3020`;
 - **WSL2 Ubuntu 24.04** como ambiente Linux;
 - **OpenAI GPT-6 Astra** como rota principal;
-- **Ollama** disponível localmente, sem fallback automático;
+- **Ollama** disponível localmente, com fallback automático deliberadamente desabilitado;
 - **Telegram** e **GitHub** integrados.
 
 ## Estrutura
 
-- `claw3d/` — snapshot atual do Claw3D com as integrações e correções do ClawStack.
-- `mission-control/` — snapshot atual do Mission Control.
+- `claw3d/` — snapshot homologado do Claw3D com as integrações e correções do ClawStack.
+- `mission-control/` — snapshot homologado do Mission Control.
 - `ops/` — serviços, scripts operacionais, arquitetura e relatório de validação.
 
-## Estado validado em 11/10/2026
+## Estado final validado em 11/10/2026
 
-- OpenClaw, Claw3D e Mission Control ativos.
+- OpenClaw, Claw3D e Mission Control: ativos após cold restart real.
 - Claw3D `/api/health`: HTTP 200.
-- OpenAI principal: GPT-6 Astra validado sem fallback.
-- Telegram ponta a ponta validado.
+- Mission Control `/api/health`: HTTP 200 / healthy.
+- OpenAI principal: `main -> openai/gpt-6-astra`, sem reroute e sem fallback.
+- Telegram: configurado, conectado e entrega ponta a ponta confirmada após cold restart.
 - GitHub: `ready=true` / `authState=ready`.
-- Gateway proxy: 11/11 testes PASS.
-- Task/shared store: 23/23 testes PASS.
-- Correções de lint desta etapa: 0 erros.
+- Suíte unitária completa do Claw3D: **171/171 arquivos e 1078/1078 testes PASS**.
+- ESLint global: **0 erros / 25 warnings**.
 - TypeScript: PASS.
+- `git diff --check`: PASS.
 - Build Next.js 16.1.7 com `--webpack`: PASS.
-- Testes de regressão das áreas corrigidas: 24/24 PASS.
+- Gateway proxy: 11/11 testes PASS.
+- Auditoria pós-restart de proxy/task store: 34/34 testes PASS.
+- Task board do ClawStack: 7/7 tasks concluídas.
 - Mission Control: 9 agentes, 11 crons, 7 tasks e 100% de cobertura de precificação.
+- Mission Control security scan: PASS.
+- Device pairing pendente: 0.
 
-Consulte `ops/clawstack-validation.txt` para os detalhes.
+Consulte `ops/clawstack-validation.txt` para a evidência detalhada.
 
-## Pendência conhecida
+## Status do projeto
 
-Há 5 testes unitários reproduzíveis fora da correção de lint atual, concentrados em:
-
-- `useGatewayConnection`;
-- controles do `AgentChatPanel`;
-- `agentFleetHydration`.
-
-Eles não foram alterados nesta etapa para evitar aumento de escopo sem diagnóstico específico.
+O escopo acordado está **concluído e homologado**. A partir deste marco, warnings não bloqueantes e melhorias futuras são tratados como manutenção/backlog, não como pendências de release.
 
 ## Segurança
 
