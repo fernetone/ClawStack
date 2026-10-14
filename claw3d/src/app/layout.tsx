@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
+import { PtBrInterfaceTranslator } from "@/components/PtBrInterfaceTranslator";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Claw3D",
-  description: "Focused operator studio for the OpenClaw gateway.",
+  description: "Studio operacional focado para o Gateway OpenClaw.",
 };
 
 const fontVariables = {
@@ -20,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -33,6 +34,7 @@ export default function RootLayout({
         <main className="h-screen w-screen overflow-hidden bg-background">
           {children}
         </main>
+        <PtBrInterfaceTranslator />
       </body>
     </html>
   );
