@@ -182,8 +182,8 @@ export default function BrainPage() {
     return ids;
   }, [edges, focus]);
   const relations = selected ? edges.filter(e => e.source === selected.id || e.target === selected.id)
-    .map(e => ({ kind: e.kind, node: graph?.nodes.find(n => n.id === (e.source === selected.id ? e.target : e.source)) }))
-    .filter((relation): relation is { kind: EdgeKind; node: BrainNode } => Boolean(relation.node)) : [];
+    .map(e => ({ kind: e.kind, score: e.score, terms: e.sharedTerms, node: graph?.nodes.find(n => n.id === (e.source === selected.id ? e.target : e.source)) }))
+    .filter((relation): relation is { kind: EdgeKind; score: number | undefined; terms: string[] | undefined; node: BrainNode } => Boolean(relation.node)) : [];
 
   function zoomTo(next: number, clientX?: number, clientY?: number) {
     const bounds = svgRef.current?.getBoundingClientRect();
@@ -373,7 +373,8 @@ export default function BrainPage() {
             <div className="mb-2 mt-6 text-xs font-semibold text-slate-200">Conexões visíveis ({relations.length})</div>
             <div className="space-y-1">{relations.slice(0, 35).map((relation, i) => <button type="button" key={relation.node.id + i} onClick={() => setSelectedId(relation.node.id)} className="block w-full rounded-lg border border-transparent p-2 text-left hover:border-white/10 hover:bg-white/5">
               <span className="block truncate text-xs text-slate-100">{relation.node.label}</span>
-              <span className="text-[10px] text-slate-500">{edgeTitles[relation.kind]}</span>
+              <span className="text-[10px] text-slate-500">{edgeTitles[relation.kind]}{relation.kind === "similarity" && relation.score !== undefined ? " · proximidade textual " + Math.round(relation.score * 100) + "%" : ""}</span>
+              {relation.kind === "similarity" && relation.terms?.length ? <span className="mt-1 block truncate text-[10px] text-emerald-300/75" title={relation.terms.join(", ")}>Palavras em comum: {relation.terms.join(", ")}</span> : null}
             </button>)}</div>
           </div>
         </aside> : null}
