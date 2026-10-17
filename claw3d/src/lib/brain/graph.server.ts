@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 export type BrainNode = { id: string; label: string; kind: "agent" | "document" | "tag" | "topic"; agentId?: string; file?: string; preview?: string; updatedAt?: string };
-export type BrainEdge = { source: string; target: string; kind: "owns" | "reference" | "tag" | "topic" | "similarity" };
+export type BrainEdge = { source: string; target: string; kind: "owns" | "reference" | "tag" | "topic" | "similarity"; score?: number; sharedTerms?: string[] };
 export type BrainGraph = { nodes: BrainNode[]; edges: BrainEdge[]; documents: number; agents: number; generatedAt: string; source: string };
 
 const MAX_DOCS = 180, MAX_BYTES = 80_000;
@@ -113,18 +113,35 @@ export async function loadBrainGraph(): Promise<BrainGraph> {
       .match(/[a-z]{4,}/g) || [])
       .filter(term => !ignored.has(term)).slice(0, 210)
   ));
+  // Downweight words appearing in most workspaces, especially boilerplate
+  // from AGENTS.md / SOUL.md. Never present this lexical metric as embeddings.
+  const documentFrequency = new Map<string, number>();
+  for (const words of tokens) for (const word of words)
+    documentFrequency.set(word, (documentFrequency.get(word) || 0) + 1);
+  const idf = (term: string) => Math.log(1 + (tokens.length + 1) / (1 + (documentFrequency.get(term) || 0)));
+  const norms = tokens.map(words => Math.sqrt([...words].reduce((sum, term) => sum + idf(term) ** 2, 0)));
   for (let i = 0; i < docs.length; i++) {
-    const candidates: { index: number; score: number }[] = [];
+    const candidates: { index: number; score: number; terms: string[] }[] = [];
     for (let j = i + 1; j < docs.length; j++) {
       if (path.posix.basename(docs[i].relative).toLowerCase() === path.posix.basename(docs[j].relative).toLowerCase()) continue;
       const first = tokens[i], second = tokens[j];
       if (first.size < 8 || second.size < 8) continue;
-      const intersection = [...first].reduce((sum, term) => sum + (second.has(term) ? 1 : 0), 0);
-      const score = intersection / Math.max(1, first.size + second.size - intersection);
-      if (intersection >= 5 && score >= 0.14) candidates.push({ index: j, score });
+      const shared = [...first].filter(term => second.has(term));
+      const relevant = shared.filter(term => (documentFrequency.get(term) || 0) <= Math.max(8, Math.floor(tokens.length * .5)));
+      if (relevant.length < 4) continue;
+      const dot = shared.reduce((sum, term) => sum + idf(term) ** 2, 0);
+      const score = dot / Math.max(1, norms[i] * norms[j]);
+      if (score >= 0.20) candidates.push({ index: j, score, terms: relevant.sort((a,b) => idf(b)-idf(a)).slice(0, 5) });
     }
     candidates.sort((a, b) => b.score - a.score || a.index - b.index);
-    for (const match of candidates.slice(0, 3)) addEdge(docs[i].node.id, docs[match.index].node.id, "similarity");
+    for (const match of candidates.slice(0, 3)) {
+      const source = docs[i].node.id, target = docs[match.index].node.id;
+      const key = "similarity:" + source + ">" + target;
+      if (!edgeSet.has(key)) {
+        edgeSet.add(key);
+        edges.push({ source, target, kind: "similarity", score: Number(match.score.toFixed(3)), sharedTerms: match.terms });
+      }
+    }
   }
   return { nodes, edges, documents: docs.length, agents: grouped.size, generatedAt: new Date().toISOString(), source: "Workspaces OpenClaw · somente leitura" };
 }
