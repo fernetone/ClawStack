@@ -272,7 +272,6 @@ export default function BrainPage() {
           }}
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
           onWheel={e => {
-            e.preventDefault();
             const factor = e.deltaY < 0 ? 1.11 : 0.90;
             zoomTo(view.zoom * factor, e.clientX, e.clientY);
           }}>
