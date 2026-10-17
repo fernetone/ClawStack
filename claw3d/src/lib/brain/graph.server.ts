@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 export type BrainNode = { id: string; label: string; kind: "agent" | "document" | "tag" | "topic"; agentId?: string; file?: string; preview?: string; updatedAt?: string };
-export type BrainEdge = { source: string; target: string; kind: "owns" | "reference" | "tag" | "topic" };
+export type BrainEdge = { source: string; target: string; kind: "owns" | "reference" | "tag" | "topic" | "similarity" };
 export type BrainGraph = { nodes: BrainNode[]; edges: BrainEdge[]; documents: number; agents: number; generatedAt: string; source: string };
 
 const MAX_DOCS = 180, MAX_BYTES = 80_000;
@@ -103,6 +103,28 @@ export async function loadBrainGraph(): Promise<BrainGraph> {
     const id = "topic:" + name;
     nodes.push({ id, kind: "topic", label: name });
     for (const source of ids) addEdge(source, id, "topic");
+  }
+  // Approximate topical proximity from shared significant words. This is a
+  // deterministic lexical heuristic, not an embedding model or verified memory link.
+  const ignored = new Set(["para","como","sobre","mais","este","esta","esse","essa","isso","uma","com","que","dos","das","and","the","this","that","from","with","your","you","into","when","where","should","will","agent","agents","openclaw","clawstack","file","files","markdown","workspace","todos","cada","quando","pela","pelo","their","also","have","than","only","use","using","não","nome","documento","agente"]);
+  const tokens = docs.map(doc => new Set(
+    ((doc.node.label + " " + (doc.node.preview || "").slice(0, 2200))
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .match(/[a-z]{4,}/g) || [])
+      .filter(term => !ignored.has(term)).slice(0, 210)
+  ));
+  for (let i = 0; i < docs.length; i++) {
+    const candidates: { index: number; score: number }[] = [];
+    for (let j = i + 1; j < docs.length; j++) {
+      if (path.posix.basename(docs[i].relative).toLowerCase() === path.posix.basename(docs[j].relative).toLowerCase()) continue;
+      const first = tokens[i], second = tokens[j];
+      if (first.size < 8 || second.size < 8) continue;
+      const intersection = [...first].reduce((sum, term) => sum + (second.has(term) ? 1 : 0), 0);
+      const score = intersection / Math.max(1, first.size + second.size - intersection);
+      if (intersection >= 5 && score >= 0.14) candidates.push({ index: j, score });
+    }
+    candidates.sort((a, b) => b.score - a.score || a.index - b.index);
+    for (const match of candidates.slice(0, 3)) addEdge(docs[i].node.id, docs[match.index].node.id, "similarity");
   }
   return { nodes, edges, documents: docs.length, agents: grouped.size, generatedAt: new Date().toISOString(), source: "Workspaces OpenClaw · somente leitura" };
 }
