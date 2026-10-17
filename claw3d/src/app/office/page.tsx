@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { RunningAvatarLoader } from "@/features/agents/components/RunningAvatarLoader";
 import { AgentStoreProvider } from "@/features/agents/state/store";
 import { OfficeScreen } from "@/features/office/screens/OfficeScreen";
+import { OfficeHydrationGate } from "@/features/office/components/OfficeHydrationGate";
 
 const ENABLED_RE = /^(1|true|yes|on)$/i;
 
@@ -34,10 +35,12 @@ export default function OfficePage() {
   const showOpenClawConsole = readDebugFlag(process.env.DEBUG);
 
   return (
-    <AgentStoreProvider>
-      <Suspense fallback={<OfficeLoadingFallback />}>
-        <OfficeScreen showOpenClawConsole={showOpenClawConsole} />
-      </Suspense>
-    </AgentStoreProvider>
+    <OfficeHydrationGate fallback={<OfficeLoadingFallback />}>
+      <AgentStoreProvider>
+        <Suspense fallback={<OfficeLoadingFallback />}>
+          <OfficeScreen showOpenClawConsole={showOpenClawConsole} />
+        </Suspense>
+      </AgentStoreProvider>
+    </OfficeHydrationGate>
   );
 }
