@@ -115,6 +115,10 @@ export default function BrainPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [semanticResults, setSemanticResults] = useState<{ id: string; score: number }[] | null>(null);
+  const [semanticBusy, setSemanticBusy] = useState(false);
+  const [semanticError, setSemanticError] = useState("");
+  const [semanticModel, setSemanticModel] = useState("");
   const [scope, setScope] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -151,6 +155,27 @@ export default function BrainPage() {
     return () => window.clearInterval(timer);
   }, [autoUpdate, reload]);
 
+  const searchSemantic = useCallback(async () => {
+    if (query.trim().length < 3 || semanticBusy) return;
+    setSemanticBusy(true);
+    setSemanticError("");
+    try {
+      const response = await fetch("/api/brain/semantic", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: query.trim() }),
+      });
+      const data = await response.json() as { results?: { id: string; score: number }[]; model?: string; error?: string };
+      if (!response.ok || !Array.isArray(data.results)) throw new Error(data.error || "Busca semântica indisponível.");
+      setSemanticResults(data.results);
+      setSemanticModel(data.model || "Ollama");
+    } catch (error) {
+      setSemanticError(error instanceof Error ? error.message : "Falha na busca semântica.");
+      setSemanticResults(null);
+    } finally {
+      setSemanticBusy(false);
+    }
+  }, [query, semanticBusy]);
+
   const base = useMemo(() => graph ? createLayout(graph) : { positions: new Map<string, Point>(), degree: new Map<string, number>() }, [graph]);
   const getPoint = useCallback((id: string) => movedNodes[id] || base.positions.get(id), [movedNodes, base]);
   const agents = useMemo(() => graph?.nodes.filter(n => n.kind === "agent") || [], [graph]);
@@ -159,7 +184,12 @@ export default function BrainPage() {
 
   const visibleIds = useMemo(() => {
     if (!graph) return new Set<string>();
-    const text = query.trim().toLocaleLowerCase("pt-BR");
+    const text = semanticResults ? "" : query.trim().toLocaleLowerCase("pt-BR");
+    if (semanticResults) {
+      const ids = new Set(semanticResults.map(result => result.id));
+      for (const edge of graph.edges) if (ids.has(edge.source) && (edge.kind === "tag" || edge.kind === "topic")) ids.add(edge.target);
+      return ids;
+    }
     if (scope === "all" && !text) return new Set(graph.nodes.map(n => n.id));
     const ids = new Set(graph.nodes.filter(n =>
       (scope === "all" || n.agentId === scope) &&
@@ -169,7 +199,7 @@ export default function BrainPage() {
     // Keep connected categories visible, but never manufacture extra nodes.
     for (const edge of graph.edges) if (ids.has(edge.source) && ["topic", "tag"].includes(edge.kind)) ids.add(edge.target);
     return ids;
-  }, [graph, query, scope]);
+  }, [graph, query, scope, semanticResults]);
 
   const visibleNodes = graph?.nodes.filter(n => visibleIds.has(n.id)) || [];
   const edges = graph?.edges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target) && edgeKinds.includes(e.kind)) || [];
@@ -252,9 +282,13 @@ export default function BrainPage() {
         <div className="pointer-events-none absolute inset-0 opacity-[.18]" style={{ backgroundImage: "radial-gradient(#b1c3bb .65px, transparent .65px)", backgroundSize: "27px 27px" }}/>
         <div className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-xl border border-white/10 bg-[#11151e]/90 p-2 shadow-lg backdrop-blur sm:left-5 sm:top-5">
           <Search size={16} className="mx-1 shrink-0 text-slate-400"/>
-          <input type="search" aria-label="Buscar na memória" placeholder="Buscar memórias, agentes, projetos..." value={query} onChange={e => setQuery(e.target.value)} className="w-48 min-w-0 bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-500 sm:w-72"/>
-          {query ? <button onClick={() => setQuery("")} aria-label="Limpar busca" className="p-1 text-slate-400 hover:text-white"><X size={14}/></button> : null}
+          <input type="search" aria-label="Buscar na memória" placeholder="Buscar memórias, agentes, projetos..." value={query} onChange={e => { setQuery(e.target.value); setSemanticResults(null); setSemanticError(""); }} className="w-48 min-w-0 bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-500 sm:w-72"/>
+          {query ? <button onClick={() => { setQuery(""); setSemanticResults(null); setSemanticError(""); }} aria-label="Limpar busca" className="p-1 text-slate-400 hover:text-white"><X size={14}/></button> : null}
         </div>
+        <button type="button" onClick={() => void searchSemantic()} disabled={query.trim().length < 3 || semanticBusy} aria-label="Buscar por significado com embeddings locais" className="absolute left-3 top-[72px] z-20 rounded-lg border border-emerald-400/30 bg-[#12231f]/95 px-3 py-2 text-[11px] text-emerald-200 shadow-lg disabled:opacity-50 sm:left-5">{semanticBusy ? "Indexando memórias… aguarde" : "Buscar por significado (IA local)"}</button>
+        {(semanticResults || semanticError) ? <aside className="absolute left-3 top-[113px] z-20 max-h-[45%] w-[min(330px,calc(100%-24px))] overflow-auto rounded-xl border border-white/15 bg-[#11151e]/95 p-3 text-xs shadow-2xl sm:left-5">
+          {semanticError ? <p role="alert" className="text-amber-300">{semanticError}</p> : <><div className="mb-2 text-emerald-300">{semanticResults?.length || 0} resultados · {semanticModel}</div>{semanticResults?.map(result => {const n=graph?.nodes.find(node => node.id === result.id);return <button key={result.id} type="button" onClick={() => { setSelectedId(result.id); setDetailsOpen(true); }} className="block w-full rounded-lg px-2 py-2 text-left text-slate-200 hover:bg-white/10"><span className="block truncate">{n?.label || result.id}</span><span className="text-[10px] text-slate-400">Similaridade vetorial: {Math.round(result.score * 100)}%</span></button>;})}</>}
+        </aside> : null}
         <div className="pointer-events-none absolute right-4 top-4 z-10 hidden items-center gap-2 text-[11px] text-slate-400 sm:flex">
           <span className="rounded-full border border-white/10 bg-[#11151e]/75 px-3 py-1.5">Mapa de conhecimento</span>
         </div>
