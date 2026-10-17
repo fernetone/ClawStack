@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { ArrowLeft, BrainCircuit, Check, ChevronDown, ChevronUp, CircleHelp, Expand, FileText, Filter, Focus, Grip, Link2, Maximize2, Minus, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Tag, X } from "lucide-react";
 import type { BrainGraph, BrainNode, BrainEdge } from "@/lib/brain/graph.server";
+
+const BrainGraph3D = dynamic(() => import("./BrainGraph3D"), { ssr: false });
 
 const WIDTH = 1440;
 const HEIGHT = 900;
@@ -128,6 +131,11 @@ export default function BrainPage() {
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
   const [movedNodes, setMovedNodes] = useState<Record<string, Point>>({});
   const [autoUpdate, setAutoUpdate] = useState(false);
+  const [graphMode, setGraphMode] = useState<"3d" | "2d">("3d");
+  const [elasticity, setElasticity] = useState(1);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [graphCommand, setGraphCommand] = useState<{ id: number; action: "closer" | "farther" | "center" | "reset" }>({ id: 0, action: "center" });
+  const send3DCommand = (action: "closer" | "farther" | "center" | "reset") => setGraphCommand(prev => ({ id: prev.id + 1, action }));
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
 
@@ -149,6 +157,10 @@ export default function BrainPage() {
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    const canvas = document.createElement("canvas");
+    if (!canvas.getContext("webgl2") && !canvas.getContext("webgl")) setGraphMode("2d");
+  }, []);
   useEffect(() => {
     if (!autoUpdate) return;
     const timer = window.setInterval(() => { void reload(); }, 30000);
@@ -201,8 +213,8 @@ export default function BrainPage() {
     return ids;
   }, [graph, query, scope, semanticResults]);
 
-  const visibleNodes = graph?.nodes.filter(n => visibleIds.has(n.id)) || [];
-  const edges = graph?.edges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target) && edgeKinds.includes(e.kind)) || [];
+  const visibleNodes = useMemo(() => graph?.nodes.filter(n => visibleIds.has(n.id)) || [], [graph, visibleIds]);
+  const edges = useMemo(() => graph?.edges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target) && edgeKinds.includes(e.kind)) || [], [graph, visibleIds, edgeKinds]);
   const adjacent = useMemo(() => {
     const ids = new Set<string>();
     if (focus) {
@@ -289,14 +301,31 @@ export default function BrainPage() {
         {(semanticResults || semanticError) ? <aside className="absolute left-3 top-[113px] z-20 max-h-[45%] w-[min(330px,calc(100%-24px))] overflow-auto rounded-xl border border-white/15 bg-[#11151e]/95 p-3 text-xs shadow-2xl sm:left-5">
           {semanticError ? <p role="alert" className="text-amber-300">{semanticError}</p> : <><div className="mb-2 text-emerald-300">{semanticResults?.length || 0} resultados · {semanticModel}</div>{semanticResults?.map(result => {const n=graph?.nodes.find(node => node.id === result.id);return <button key={result.id} type="button" onClick={() => { setSelectedId(result.id); setDetailsOpen(true); }} className="block w-full rounded-lg px-2 py-2 text-left text-slate-200 hover:bg-white/10"><span className="block truncate">{n?.label || result.id}</span><span className="text-[10px] text-slate-400">Similaridade vetorial: {Math.round(result.score * 100)}%</span></button>;})}</>}
         </aside> : null}
-        <div className="pointer-events-none absolute right-4 top-4 z-10 hidden items-center gap-2 text-[11px] text-slate-400 sm:flex">
-          <span className="rounded-full border border-white/10 bg-[#11151e]/75 px-3 py-1.5">Mapa de conhecimento</span>
+        <div className="absolute right-3 top-4 z-20 flex flex-col items-end gap-2 sm:right-5">
+          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#11151e]/95 p-1 text-xs shadow-lg backdrop-blur">
+            <button type="button" aria-label="Visualização espacial 3D" onClick={() => setGraphMode("3d")}
+              className={"rounded-lg px-3 py-1.5 font-semibold " + (graphMode === "3d" ? "bg-emerald-500/20 text-emerald-200" : "text-slate-400 hover:bg-white/10")}>3D</button>
+            <button type="button" aria-label="Visualização clássica 2D" onClick={() => setGraphMode("2d")}
+              className={"rounded-lg px-3 py-1.5 font-semibold " + (graphMode === "2d" ? "bg-emerald-500/20 text-emerald-200" : "text-slate-400 hover:bg-white/10")}>2D</button>
+          </div>
+          {graphMode === "3d" ? <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#11151e]/90 px-3 py-2 text-[11px] text-slate-300 backdrop-blur">
+            <label htmlFor="brain-elasticity">Elasticidade</label>
+            <input id="brain-elasticity" aria-label="Elasticidade do grafo" type="range" min=".25" max="2" step=".05" value={elasticity}
+              onChange={e => setElasticity(Number(e.target.value))} className="w-20 accent-emerald-400"/>
+            <button type="button" onClick={() => setAutoRotate(value => !value)}
+              aria-label={autoRotate ? "Parar rotação automática" : "Ativar rotação automática"}
+              className={"rounded-md px-2 py-1 " + (autoRotate ? "bg-emerald-400/15 text-emerald-200" : "text-slate-400 hover:bg-white/10")}>
+              {autoRotate ? "Pausar giro" : "Girar"}
+            </button>
+          </div> : null}
         </div>
 
         {loading && !graph ? <div role="status" className="absolute inset-0 z-30 flex items-center justify-center gap-3 bg-[#15141c]/70 text-sm text-slate-200"><RefreshCw className="animate-spin" size={21}/> Lendo os arquivos de memória reais...</div> : null}
         {error ? <div role="alert" className="absolute right-5 top-16 z-30 rounded-lg border border-rose-400/50 bg-[#341922] p-3 text-sm text-rose-200">{error}</div> : null}
 
-        <svg ref={svgRef} viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="xMidYMid meet"
+        {graphMode === "3d" ? <BrainGraph3D nodes={visibleNodes} edges={edges} activeId={focus}
+          onSelect={id => { setSelectedId(id); setDetailsOpen(true); }}
+          onHover={setHoverId} command={graphCommand} elasticity={elasticity} rotate={autoRotate} /> : <svg ref={svgRef} viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="xMidYMid meet"
           className="absolute inset-0 h-full w-full touch-none cursor-grab select-none active:cursor-grabbing"
           aria-label="Grafo de memória com nós coloridos e conexões" role="img"
           onPointerDown={e => {
@@ -361,7 +390,7 @@ export default function BrainPage() {
               </g>;
             })}
           </g>
-        </svg>
+        </svg>}
 
         {filtersOpen ? <div className="absolute bottom-20 left-3 top-16 z-20 flex w-[min(290px,calc(100%-24px))] flex-col overflow-auto rounded-xl border border-white/15 bg-[#11151e]/95 p-4 text-xs shadow-2xl shadow-black/30 backdrop-blur sm:left-5 sm:top-20">
           <div className="mb-4 flex items-center justify-between"><span className="flex items-center gap-2 font-semibold text-slate-100"><Filter size={15}/> Filtros do grafo</span><button aria-label="Fechar filtros" onClick={() => setFiltersOpen(false)}><X size={16}/></button></div>
@@ -383,14 +412,14 @@ export default function BrainPage() {
 
         <div className="absolute bottom-4 left-4 z-10 flex max-w-[calc(100%-110px)] flex-wrap items-center gap-2 text-[10px] text-slate-300 sm:bottom-5 sm:left-5">
           <span className="rounded-full border border-white/10 bg-[#11151e]/85 px-3 py-1.5 backdrop-blur">{stats}</span>
-          <span className="hidden items-center gap-1 rounded-full border border-white/10 bg-[#11151e]/85 px-3 py-1.5 backdrop-blur md:flex"><Grip size={12}/> Arraste para explorar · role para ampliar</span>
+          <span className="hidden items-center gap-1 rounded-full border border-white/10 bg-[#11151e]/85 px-3 py-1.5 backdrop-blur md:flex"><Grip size={12}/> {graphMode === "3d" ? "Arraste os nós · gire com o mouse · role para aproximar" : "Arraste para explorar · role para ampliar"}</span>
         </div>
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1 rounded-xl border border-white/15 bg-[#11151e]/95 p-1 shadow-xl backdrop-blur sm:bottom-5 sm:right-5">
-          <button aria-label="Diminuir zoom" title="Diminuir zoom" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => zoomTo(view.zoom / 1.18)}><Minus size={17}/></button>
-          <span className="min-w-10 text-center text-[11px] tabular-nums text-slate-200">{Math.round(view.zoom * 100)}%</span>
-          <button aria-label="Aumentar zoom" title="Aumentar zoom" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => zoomTo(view.zoom * 1.18)}><Plus size={17}/></button>
-          <button aria-label="Centralizar grafo" title="Centralizar grafo" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => setView({ zoom: 1, x: 0, y: 0 })}><Focus size={17}/></button>
-          <button aria-label="Restaurar posições" title="Reorganizar nós" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => { setMovedNodes({}); setView({ zoom: 1, x: 0, y: 0 }); }}><RotateCcw size={15}/></button>
+          <button aria-label="Diminuir zoom" title="Afastar câmera" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => graphMode === "3d" ? send3DCommand("farther") : zoomTo(view.zoom / 1.18)}><Minus size={17}/></button>
+          <span className="min-w-10 text-center text-[11px] tabular-nums text-slate-200">{graphMode === "3d" ? "3D" : Math.round(view.zoom * 100) + "%"}</span>
+          <button aria-label="Aumentar zoom" title="Aproximar câmera" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => graphMode === "3d" ? send3DCommand("closer") : zoomTo(view.zoom * 1.18)}><Plus size={17}/></button>
+          <button aria-label="Centralizar grafo" title="Centralizar grafo" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => graphMode === "3d" ? send3DCommand("center") : setView({ zoom: 1, x: 0, y: 0 })}><Focus size={17}/></button>
+          <button aria-label="Restaurar posições" title="Reorganizar nós" className="rounded-lg p-2 text-slate-200 hover:bg-white/10" onClick={() => { if (graphMode === "3d") send3DCommand("reset"); else { setMovedNodes({}); setView({ zoom: 1, x: 0, y: 0 }); } }}><RotateCcw size={15}/></button>
         </div>
 
         {selected && detailsOpen ? <aside className="absolute bottom-[65px] right-3 top-[72px] z-20 flex w-[min(344px,calc(100%-24px))] flex-col overflow-hidden rounded-xl border border-white/15 bg-[#121822]/95 text-slate-100 shadow-2xl shadow-black/50 backdrop-blur sm:right-5">
