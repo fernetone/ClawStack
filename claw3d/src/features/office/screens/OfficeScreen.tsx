@@ -4729,15 +4729,16 @@ export function OfficeScreen({
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black">
-      <button
-        type="button"
-        onClick={() => router.push("/office/brain")}
+      {/* Load a new document so leaving the live 3D office does not wait on a React router transition. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a
+        href="/office/brain"
         aria-label="Abrir Cérebro: mapa de memória dos agentes"
         title="Cérebro · Memória dos agentes"
         className="absolute right-4 top-4 z-[75] flex items-center gap-2 rounded-xl border border-cyan-400/35 bg-[#0c1724]/95 px-3 py-2 font-mono text-xs font-semibold tracking-wide text-cyan-200 shadow-lg shadow-black/30 backdrop-blur-md transition hover:border-cyan-300 hover:bg-[#163046]"
       >
         <BrainCircuit size={17} /> Cérebro
-      </button>
+      </a>
       {showGatewayLoadingOverlay ? (
         <div
           className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#120a05]/76"
