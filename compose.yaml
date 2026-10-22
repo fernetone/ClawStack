@@ -6,6 +6,7 @@ services:
       context: ./docker/openclaw
       dockerfile: Dockerfile
     hostname: clawstack-openclaw
+    init: true
     restart: unless-stopped
     stop_grace_period: 6m
     command:
@@ -51,7 +52,8 @@ services:
       openclaw:
         condition: service_healthy
     env_file:
-      - ./claw3d/.env.local
+      - path: ./claw3d/.env.local
+        required: false
     environment:
       NODE_ENV: production
       HOME: /root

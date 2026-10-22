@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+
+const subscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 type OfficeHydrationGateProps = {
   children: ReactNode;
@@ -13,11 +17,7 @@ type OfficeHydrationGateProps = {
  * interactive office after hydration to avoid server/client text mismatches.
  */
 export function OfficeHydrationGate({ children, fallback }: OfficeHydrationGateProps) {
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
+  const hydrated = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
   return hydrated ? children : fallback;
 }

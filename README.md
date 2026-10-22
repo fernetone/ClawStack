@@ -16,7 +16,13 @@ ClawStack é o stack local integrado que reúne:
 - `mission-control/` — snapshot homologado do Mission Control.
 - `ops/` — serviços, scripts operacionais, arquitetura e relatório de validação.
 
-## Estado final validado em 11/10/2026
+## Instalação e operação
+
+Consulte [INSTALACAO.md](INSTALACAO.md) para preparar uma instalação nova ou reutilizar os volumes existentes. O pacote de código não inclui credenciais, agentes ou memórias privadas. As portas do Compose são publicadas somente em loopback no computador que executa o Docker.
+
+O arquivo `claw3d/.env.local` é opcional no Compose. Exemplos sem credenciais estão em `.env.example`, `claw3d/.env.example` e `mission-control/.env.example`.
+
+## Histórico de validação em 11/10/2026
 
 - OpenClaw, Claw3D e Mission Control: ativos após cold restart real.
 - Claw3D `/api/health`: HTTP 200.
@@ -40,13 +46,13 @@ Consulte `ops/clawstack-validation.txt` para a evidência detalhada.
 
 ## Status do projeto
 
-O escopo acordado está **concluído e homologado**. A partir deste marco, warnings não bloqueantes e melhorias futuras são tratados como manutenção/backlog, não como pendências de release.
+Os resultados acima descrevem a instalação e a data indicadas, não uma garantia de todos os fluxos em qualquer ambiente. A verificação atual está em [ops/VALIDACAO_FINAL_2026-10-22.md](ops/VALIDACAO_FINAL_2026-10-22.md), com os testes executados e as limitações observadas. O Mission Control apresenta um snapshot de tarefas separado; a importação para o Claw3D é uma operação explícita e unidirecional.
 
 ## Segurança
 
 Este repositório não deve conter:
 
-- `.env` ou `.env.*`;
+- `.env` ou `.env.*` com valores privados; exemplos sanitizados `.env.example` podem ser versionados;
 - tokens OpenAI, Telegram ou GitHub;
 - chaves privadas de device;
 - bancos de sessões/memórias;

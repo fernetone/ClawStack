@@ -7,7 +7,10 @@ npm-debug.log
 test-results
 coverage
 *.tsbuildinfo
-.env
-.env.local
-.env.development
-.env.production
+.env*
+**/.env*
+!.env.example
+!**/.env.example
+.certs
+.openclaw
+.config

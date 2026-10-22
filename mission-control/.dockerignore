@@ -1,0 +1,16 @@
+.git
+node_modules
+.env*
+**/.env*
+!.env.example
+!**/.env.example
+.openclaw
+.config
+.certs
+*.log
+*.db
+*.sqlite
+*.sqlite3
+coverage
+test-results
+.DS_Store

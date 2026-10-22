@@ -56,3 +56,4 @@ O `studio-bridge` possui healthcheck HTTP próprio em `/api/health`. Isso detect
 O script `ops/start-clawstack-docker.ps1` inicia o Docker Desktop quando necessário, aguarda o engine, sobe o Compose sem rebuild, espera o Gateway ficar healthy, reconcilia os dependentes e usa recriação limpa apenas como fallback. Os volumes externos não são removidos, portanto token, identidade do proxy, estado do OpenClaw e autenticação do GitHub permanecem persistentes.
 
 Na estação Windows homologada, um launcher oculto no Startup do usuário chama esse fluxo no logon. O teste real de `docker desktop restart` seguido pelo launcher restaurou os cinco containers para `healthy`, com HTTP 200 em 3000/3020, token do Claw3D preservado e Telegram conectado.
+

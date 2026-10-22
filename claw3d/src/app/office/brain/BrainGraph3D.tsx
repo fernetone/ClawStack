@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -76,8 +76,73 @@ function buildEngine(nodes: BrainNode[], edges: BrainEdge[]): Engine {
   return { points, byId, links, dragId: null };
 }
 
+// Imperative Three.js frame updates are kept outside React's render/hook data flow.
+function stepSimulation(
+  engine: Engine, geometry: THREE.BufferGeometry, groups: Map<string, THREE.Group>,
+  activeId: string | null, elasticity: number, reduceMotion: boolean, delta: number, elapsedTime: number,
+) {
+  const dt = clamp(delta * 60, .35, 1.75);
+  for (const p of engine.points) p.force.set(0, 0, 0);
+  // Elastic, damped 3D forces. Every point reacts when a connected point is pulled.
+  for (let i = 0; i < engine.points.length; i++) {
+    const a = engine.points[i];
+    for (let j = i + 1; j < engine.points.length; j++) {
+      const b = engine.points[j];
+      const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
+      const d2 = dx * dx + dy * dy + dz * dz + .12;
+      const f = Math.min(.045, .025 / d2) * elasticity;
+      a.force.set(a.force.x - dx * f, a.force.y - dy * f, a.force.z - dz * f);
+      b.force.set(b.force.x + dx * f, b.force.y + dy * f, b.force.z + dz * f);
+    }
+  }
+  for (const e of engine.links) {
+    const a = e.a, b = e.b;
+    const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
+    const distance = Math.max(.001, Math.hypot(dx, dy, dz));
+    const rest = e.kind === "owns" ? 2.0 : e.kind === "similarity" ? 1.75 : 2.35;
+    const f = clamp((distance - rest) * .0018 * elasticity, -.045, .045);
+    const ux = dx / distance * f, uy = dy / distance * f, uz = dz / distance * f;
+    a.force.set(a.force.x + ux, a.force.y + uy, a.force.z + uz);
+    b.force.set(b.force.x - ux, b.force.y - uy, b.force.z - uz);
+  }
+  for (const p of engine.points) {
+    if (p.id !== engine.dragId) {
+      p.force.addScaledVector(p.pos, -.00048);
+      // Idle movement is subtle, not random or an uncontrolled perpetual spin.
+      if (!reduceMotion) {
+        const seed = hash(p.id);
+        p.force.x += Math.sin(elapsedTime * .43 + seed % 31) * .000055;
+        p.force.y += Math.cos(elapsedTime * .37 + seed % 43) * .000055;
+      }
+      p.vel.addScaledVector(p.force, dt);
+      p.vel.multiplyScalar(Math.pow(.9, dt));
+      p.pos.addScaledVector(p.vel, dt);
+    }
+    groups.get(p.id)?.position.copy(p.pos);
+  }
+  const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
+  const colors = geometry.getAttribute("color") as THREE.BufferAttribute;
+  const lineColor = new THREE.Color(), focus = activeId;
+  for (let i = 0; i < engine.links.length; i++) {
+    const e = engine.links[i], related = !!focus && (e.a.id === focus || e.b.id === focus);
+    const strength = focus ? related ? 1.8 : .11 : e.kind === "similarity" ? .39 : .83;
+    if (e.kind === "similarity") lineColor.set("#31bfc3");
+    else if (e.kind === "reference") lineColor.set("#ab84ff");
+    else lineColor.set("#29e6d6");
+    lineColor.multiplyScalar(strength);
+    pos.setXYZ(i * 2, e.a.pos.x, e.a.pos.y, e.a.pos.z);
+    pos.setXYZ(i * 2 + 1, e.b.pos.x, e.b.pos.y, e.b.pos.z);
+    colors.setXYZ(i * 2, lineColor.r, lineColor.g, lineColor.b);
+    colors.setXYZ(i * 2 + 1, lineColor.r, lineColor.g, lineColor.b);
+  }
+  pos.needsUpdate = true; colors.needsUpdate = true;
+  geometry.computeBoundingSphere();
+}
+
 function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasticity, rotate }: Props) {
   const engine = useMemo(() => buildEngine(nodes, edges), [nodes, edges]);
+  // Physics is mutable Three.js state; frame and pointer callbacks access its ref.
+  const engineRef = useRef<Engine | null>(null);
   const groups = useRef(new Map<string, THREE.Group>());
   const controls = useRef<OrbitControlsImpl | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -88,9 +153,16 @@ function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasti
   useEffect(() => {
     reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
-  useEffect(() => {
-    return () => { engine.dragId = null; groups.current.clear(); };
-  }, [engine]);
+  useLayoutEffect(() => {
+    // Keep the simulation separate from the immutable seed used by JSX/memos.
+    const simulation = buildEngine(nodes, edges);
+    engineRef.current = simulation;
+    drag.current = null;
+    if (controls.current) controls.current.enabled = true;
+    // Group refs remove themselves on detach; clearing them here would also
+    // discard retained nodes when a filter replaces the simulation.
+    return () => { simulation.dragId = null; };
+  }, [nodes, edges]);
 
   const geometry = useMemo(() => {
     const buffer = new THREE.BufferGeometry();
@@ -107,6 +179,9 @@ function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasti
   const lines = useMemo(() => new THREE.LineSegments(geometry, lineMaterial), [geometry, lineMaterial]);
 
   useFrame(({ camera, clock }, delta) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (controls.current) controls.current.autoRotate = rotate && !reduceMotion.current && !drag.current;
     const c = camera as THREE.PerspectiveCamera;
     cameraRef.current = c;
     if (lastCommand.current !== command.id) {
@@ -129,65 +204,12 @@ function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasti
       c.updateProjectionMatrix();
       controls.current?.update();
     }
-    const dt = clamp(delta * 60, .35, 1.75);
-    for (const p of engine.points) p.force.set(0, 0, 0);
-    // Elastic, damped 3D forces. Every point reacts when a connected point is pulled.
-    for (let i = 0; i < engine.points.length; i++) {
-      const a = engine.points[i];
-      for (let j = i + 1; j < engine.points.length; j++) {
-        const b = engine.points[j];
-        const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
-        const d2 = dx * dx + dy * dy + dz * dz + .12;
-        const f = Math.min(.045, .025 / d2) * elasticity;
-        a.force.x -= dx * f; a.force.y -= dy * f; a.force.z -= dz * f;
-        b.force.x += dx * f; b.force.y += dy * f; b.force.z += dz * f;
-      }
-    }
-    for (const e of engine.links) {
-      const a = e.a, b = e.b;
-      const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
-      const distance = Math.max(.001, Math.hypot(dx, dy, dz));
-      const rest = e.kind === "owns" ? 2.0 : e.kind === "similarity" ? 1.75 : 2.35;
-      const f = clamp((distance - rest) * .0018 * elasticity, -.045, .045);
-      const ux = dx / distance * f, uy = dy / distance * f, uz = dz / distance * f;
-      a.force.x += ux; a.force.y += uy; a.force.z += uz;
-      b.force.x -= ux; b.force.y -= uy; b.force.z -= uz;
-    }
-    for (const p of engine.points) {
-      if (p.id !== engine.dragId) {
-        p.force.addScaledVector(p.pos, -.00048);
-        // Idle movement is subtle, not random or an uncontrolled perpetual spin.
-        if (!reduceMotion.current) {
-          const seed = hash(p.id);
-          p.force.x += Math.sin(clock.elapsedTime * .43 + seed % 31) * .000055;
-          p.force.y += Math.cos(clock.elapsedTime * .37 + seed % 43) * .000055;
-        }
-        p.vel.addScaledVector(p.force, dt);
-        p.vel.multiplyScalar(Math.pow(.9, dt));
-        p.pos.addScaledVector(p.vel, dt);
-      }
-      groups.current.get(p.id)?.position.copy(p.pos);
-    }
-    const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
-    const colors = geometry.getAttribute("color") as THREE.BufferAttribute;
-    const lineColor = new THREE.Color(), focus = activeId;
-    for (let i = 0; i < engine.links.length; i++) {
-      const e = engine.links[i], related = !!focus && (e.a.id === focus || e.b.id === focus);
-      let strength = focus ? related ? 1.8 : .11 : e.kind === "similarity" ? .39 : .83;
-      if (e.kind === "similarity") lineColor.set("#31bfc3");
-      else if (e.kind === "reference") lineColor.set("#ab84ff");
-      else lineColor.set("#29e6d6");
-      lineColor.multiplyScalar(strength);
-      pos.setXYZ(i * 2, e.a.pos.x, e.a.pos.y, e.a.pos.z);
-      pos.setXYZ(i * 2 + 1, e.b.pos.x, e.b.pos.y, e.b.pos.z);
-      colors.setXYZ(i * 2, lineColor.r, lineColor.g, lineColor.b);
-      colors.setXYZ(i * 2 + 1, lineColor.r, lineColor.g, lineColor.b);
-    }
-    pos.needsUpdate = true; colors.needsUpdate = true;
-    geometry.computeBoundingSphere();
+    stepSimulation(engine, geometry, groups.current, activeId, elasticity, reduceMotion.current, delta, clock.elapsedTime);
   });
 
   function startDrag(e: ThreeEvent<PointerEvent>, node: BrainNode) {
+    const engine = engineRef.current;
+    if (!engine) return;
     const particle = engine.byId.get(node.id);
     if (!particle || !cameraRef.current) return;
     e.stopPropagation();
@@ -202,6 +224,8 @@ function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasti
     onSelect(node.id);
   }
   function moveDrag(e: ThreeEvent<PointerEvent>) {
+    const engine = engineRef.current;
+    if (!engine) return;
     if (!drag.current) return;
     e.stopPropagation();
     const particle = engine.byId.get(drag.current.id);
@@ -212,6 +236,8 @@ function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasti
     }
   }
   function stopDrag(e: ThreeEvent<PointerEvent>) {
+    const engine = engineRef.current;
+    if (!engine) return;
     if (!drag.current) return;
     e.stopPropagation();
     engine.dragId = null;
@@ -255,7 +281,7 @@ function GraphSpace({ nodes, edges, activeId, onSelect, onHover, command, elasti
       </group>;
     })}
     <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={.085} rotateSpeed={.48}
-      autoRotate={rotate && !reduceMotion.current && !drag.current} autoRotateSpeed={.26}
+      autoRotateSpeed={.26}
       enablePan enableZoom minDistance={5.5} maxDistance={36} maxPolarAngle={Math.PI} minPolarAngle={0}/>
   </>;
 }

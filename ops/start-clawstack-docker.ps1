@@ -71,7 +71,7 @@ Write-Log "ClawStack startup iniciado."
 if (-not (Test-DockerEngine)) {
     Write-Log "Docker Engine indisponivel; iniciando Docker Desktop."
     if (Test-Path -LiteralPath $DockerDesktop) {
-        Start-Process -FilePath $DockerDesktop
+        Start-Process -FilePath $DockerDesktop -WindowStyle Hidden
     } else {
         Write-Log "ERRO: Docker Desktop nao encontrado."
         exit 10
