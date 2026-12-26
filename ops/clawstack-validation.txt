@@ -1,4 +1,5 @@
 ClawStack validation - 2026-10-11 FINAL
+Public edition: private operational quantities omitted; code-test results retained.
 
 PASS OpenClaw config validate
 PASS OpenClaw Gateway active and listening on 127.0.0.1:18789 after true cold restart
@@ -23,23 +24,23 @@ PASS Claw3D post-restart proxy/task regression: 34/34
 PASS Claw3D proxy regression: host token + persistent signed proxy device + stable platform=web
 PASS Claw3D -> OpenClaw WebSocket protocol 4 authentication
 PASS Claw3D task shared store /api/task-store returned HTTP 200
-PASS ClawStack task board final state: 7/7 tasks status=done
+PASS ClawStack task board final state: configured tasks status=done
 INFO OpenClaw 2026.9.8 does not expose tasks.list; Claw3D uses the shared task store by design
 INFO ESLint warnings are non-blocking technical debt and were not broadened into unrelated refactoring
 
 PASS GitHub CLI authenticated
 PASS Claw3D /api/office/github returned ready=true, authState=ready
-PASS Private project repository exists: fernetone/ClawStack, visibility=PRIVATE
+PASS Project repository existence verified during the historical validation
 
 PASS Mission Control service active on 127.0.0.1:3020
 PASS Mission Control /api/health returned HTTP 200 / healthy
 PASS Mission Control mode=openclaw-readonly
 PASS Mission Control integration diagnostic ok=true
-PASS Mission Control mapped 9 real agents
-PASS Mission Control loaded 11 real cron jobs
-PASS Mission Control loaded 7 real tasks
-PASS Mission Control usage ingestion: 165 calls / 4,000,179 tokens
-PASS Mission Control pricing coverage: 165/165 calls = 100%, unpriced=0
+PASS Mission Control mapped the configured agent fleet
+PASS Mission Control loaded the configured cron jobs
+PASS Mission Control loaded the configured tasks
+PASS Mission Control usage ingestion verified; private usage totals omitted
+PASS Mission Control pricing coverage verified for the validation sample
 PASS Mission Control syntax check
 PASS Mission Control security scan
 

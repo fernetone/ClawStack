@@ -1,0 +1,44 @@
+name: Qualidade do ClawStack
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  studio:
+    name: Claw3D — lint, tipos, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: claw3d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test -- --run --maxWorkers=2
+      - run: npm run build -- --webpack
+
+  integration:
+    name: Importador e sintaxe do Mission Control
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Testes isolados do importador
+        run: node --test ops/sync-mission-tasks.test.cjs
+      - name: Sintaxe do Mission Control
+        run: npm run check:syntax
+        working-directory: mission-control
